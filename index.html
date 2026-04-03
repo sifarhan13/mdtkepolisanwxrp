@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDT KEPOLISIAN WXRP - STANDALONE</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #00e5ff;
+            --accent-glow: rgba(0, 229, 255, 0.4);
+            --bg: #020617;
+            --card-bg: rgba(15, 23, 42, 0.7);
+            --border: rgba(255, 255, 255, 0.08);
+            --transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * { box-sizing: border-box; transition: var(--transition); }
+        body { margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); background-image: radial-gradient(circle at 50% -20%, #1e293b, #020617); color: #f8fafc; height: 100vh; overflow: hidden; }
+
+        /* --- LOGIN --- */
+        #loginOverlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); z-index: 9999; backdrop-filter: blur(10px); }
+        .login-box { background: var(--card-bg); padding: 40px; border-radius: 32px; border: 1px solid var(--accent); text-align: center; width: 380px; box-shadow: 0 0 50px var(--accent-glow); backdrop-filter: blur(20px); }
+
+        /* --- APP STRUCTURE --- */
+        #mainApp { display: none; height: 100vh; width: 100vw; display: flex; }
+        .sidebar { width: 280px; background: var(--card-bg); border-right: 1px solid var(--border); padding: 30px 20px; display: flex; flex-direction: column; }
+        .content { flex: 1; padding: 40px; overflow-y: auto; background: rgba(0,0,0,0.2); }
+
+        /* --- NAV --- */
+        .nav-link { width: 100%; padding: 16px; margin-bottom: 10px; border-radius: 15px; background: rgba(255,255,255,0.03); color: #94a3b8; border: none; cursor: pointer; text-align: left; font-weight: 600; font-size: 14px; }
+        .nav-link.active { background: var(--accent); color: #020617; font-weight: 800; box-shadow: 0 0 20px var(--accent-glow); }
+
+        /* --- CARDS & INPUTS --- */
+        .card { background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border); padding: 25px; border-radius: 24px; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        input { width: 100%; padding: 14px; background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 12px; color: white; margin-top: 8px; font-family: inherit; }
+        input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 15px var(--accent-glow); }
+
+        .btn { padding: 15px; border-radius: 12px; border: none; font-weight: 800; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+        .btn-blue { background: var(--accent); color: #020617; width: 100%; }
+        .btn-blue:hover { transform: translateY(-3px); box-shadow: 0 5px 20px var(--accent); }
+
+        /* --- LIST RECORDS --- */
+        .record-card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); padding: 20px; border-radius: 20px; margin-bottom: 15px; position: relative; border-left: 4px solid var(--accent); }
+        .del-btn { position: absolute; top: 20px; right: 20px; background: rgba(255,45,85,0.2); color: #ff2d55; border: 1px solid #ff2d55; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 11px; }
+
+        /* --- LAWS --- */
+        .law-cat { margin-bottom: 10px; border-radius: 15px; border: 1px solid var(--border); overflow: hidden; }
+        .law-head { padding: 15px; cursor: pointer; background: rgba(255,255,255,0.03); font-weight: 700; display: flex; justify-content: space-between; font-size: 14px; }
+        .law-body { max-height: 0; opacity: 0; overflow: hidden; transition: 0.4s; }
+        .law-cat.open .law-body { max-height: 800px; opacity: 1; padding: 10px; }
+        .law-item { padding: 10px; cursor: pointer; border-radius: 10px; display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+        .law-item.selected { background: var(--accent); color: #000; font-weight: 800; }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="loginOverlay">
+    <div class="login-box">
+        <h2 style="letter-spacing:5px; color:var(--accent); margin-bottom: 30px;">WXRP MDT</h2>
+        <input type="text" id="offName" placeholder="NAMA PETUGAS">
+        <input type="password" id="passCode" placeholder="PASSCODE (WEXIANO123)">
+        <button class="btn btn-blue" style="margin-top:20px" onclick="doLogin()">AUTHENTICATE</button>
+    </div>
+</div>
+
+<div id="mainApp">
+    <aside class="sidebar">
+        <div style="font-weight: 800; color: var(--accent); font-size: 20px; margin-bottom: 40px; text-align: center; letter-spacing: 2px;">WEXIANO<br><span style="color:white">KEPOLISIAN</span></div>
+        <nav style="flex:1">
+            <button class="nav-link active" onclick="nav('dash', this)">DASHBOARD</button>
+            <button class="nav-link" onclick="nav('report', this)">INPUT LAPORAN</button>
+            <button class="nav-link" onclick="nav('records', this); renderRecords();">CATATAN KRIMINAL</button>
+            <button class="nav-link" onclick="nav('set', this)">PENGATURAN</button>
+        </nav>
+        <div style="padding:15px; border-radius:15px; border:1px solid var(--border); text-align:center; font-size:12px; margin-bottom:10px; background: rgba(0,229,255,0.05);">
+            Officer: <b id="offDisplay" style="color:var(--accent)">-</b>
+        </div>
+        <button class="btn" style="background:rgba(255,45,85,0.1); color:#ff2d55; border:1px solid #ff2d55; font-size:11px;" onclick="doLogout()">OFF DUTY</button>
+    </aside>
+
+    <main class="content">
+        <div id="dash" class="page" style="display:block;">
+            <h1>Pusat Data WXRP</h1>
+            <div class="card" style="border-left: 5px solid var(--accent);">
+                <h3 style="margin-top:0; color:var(--accent);">Selamat Datang Petugas</h3>
+                <p style="color:#94a3b8; font-size:14px;">Gunakan menu <b>INPUT LAPORAN</b> untuk mencatat pelanggaran warga. Seluruh data kriminal akan dihapus otomatis setiap <b>Tanggal 1</b>.</p>
+            </div>
+        </div>
+
+        <div id="report" class="page" style="display:none;">
+            <h2>Buat Laporan Baru</h2>
+            <div class="card">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+                    <div><small>NAMA IC TERSANGKA</small><input id="fNamaIC" placeholder="Contoh: Wexiano_Ganteng"></div>
+                    <div><small>NAMA UCP</small><input id="fUCP" placeholder="Contoh: Wexi"></div>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:15px;">
+                    <div class="card" style="text-align:center; margin:0; background:rgba(0,0,0,0.4)">
+                        <small>TOTAL DENDA</small><div id="resFine" style="font-size:28px; color:var(--accent); font-weight:800;">$0</div>
+                    </div>
+                    <div class="card" style="text-align:center; margin:0; background:rgba(0,0,0,0.4)">
+                        <small>MASA PENJARA</small><div id="resTime" style="font-size:28px; color:#fbbf24; font-weight:800;">0 Bln</div>
+                    </div>
+                </div>
+                <button class="btn btn-blue" style="margin-top:20px" onclick="saveRecord()">SIMPAN LAPORAN & WEBHOOK</button>
+            </div>
+            <h3 style="color:var(--accent)">Pilih Pasal Pelanggaran</h3>
+            <div id="laws"></div>
+        </div>
+
+        <div id="records" class="page" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h2>Catatan Kriminal Bulan Ini</h2>
+                <button class="btn" style="background:#ff2d55; color:white; padding:8px 20px; font-size:12px;" onclick="clearAll()">HAPUS SEMUA DATA</button>
+            </div>
+            <div id="recordsList"></div>
+        </div>
+
+        <div id="set" class="page" style="display:none;">
+            <h2>Pengaturan</h2>
+            <div class="card">
+                <small style="color:var(--accent)">WEBHOOK DISCORD</small>
+                <input id="webUrl" placeholder="https://discord.com/api/webhooks/...">
+                <button class="btn btn-blue" style="margin-top:20px" onclick="saveSet()">SIMPAN KONFIGURASI</button>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    const PASS = "WEXIANO123";
+    const LAWS = {
+        "PASAL LALIN": [{n:"Balap Liar",f:10000,t:10},{n:"Ugal-ugalan",f:5000,t:5},{n:"Tanpa Helm",f:1000,t:0}],
+        "PASAL KRIMINAL": [{n:"Pencurian",f:20000,t:15},{n:"Sajam",f:30000,t:20},{n:"Narkoba",f:100000,t:60}],
+        "PASAL BERAT": [{n:"Rob Bank",f:500000,t:120},{n:"Pembunuhan",f:1000000,t:300}]
+    };
+
+    let selectedLaws = [];
+    let user = JSON.parse(localStorage.getItem('mdt_user'));
+
+    // --- AUTO PURGE SYSTEM (SETIAP TANGGAL 1) ---
+    function checkAutoPurge() {
+        const today = new Date();
+        const date = today.getDate();
+        const month = today.getMonth();
+        const lastPurge = localStorage.getItem('last_purge_month');
+
+        if (date === 1 && lastPurge != month) {
+            localStorage.setItem('criminal_db', JSON.stringify([]));
+            localStorage.setItem('last_purge_month', month);
+            console.log("System: Data Awal Bulan Telah Dibersihkan.");
+        }
+    }
+
+    window.onload = () => {
+        checkAutoPurge();
+        if(user) {
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'flex';
+            document.getElementById('offDisplay').innerText = user.name;
+            document.getElementById('webUrl').value = localStorage.getItem('mdt_web') || "";
+            renderLaws();
+        }
+    };
+
+    function doLogin() {
+        const n = document.getElementById('offName').value, p = document.getElementById('passCode').value;
+        if(n && p === PASS) {
+            localStorage.setItem('mdt_user', JSON.stringify({name: n}));
+            location.reload();
+        } else { alert("Passcode Salah!"); }
+    }
+
+    function doLogout() { localStorage.removeItem('mdt_user'); location.reload(); }
+
+    function nav(id, el) {
+        document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+        document.getElementById(id).style.display = 'block';
+        document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    function renderLaws() {
+        const cont = document.getElementById('laws');
+        for(let cat in LAWS) {
+            let div = document.createElement('div');
+            div.className = 'law-cat';
+            div.innerHTML = `<div class="law-head" onclick="this.parentElement.classList.toggle('open')">${cat} <span>▼</span></div>
+            <div class="law-body">${LAWS[cat].map(l => `<div class="law-item" onclick="toggleLaw(this,'${l.n}',${l.f},${l.t})">${l.n} <b>$${l.f} / ${l.t}m</b></div>`).join('')}</div>`;
+            cont.appendChild(div);
+        }
+    }
+
+    function toggleLaw(el, n, f, t) {
+        el.classList.toggle('selected');
+        const i = selectedLaws.findIndex(x => x.n === n);
+        if(i > -1) selectedLaws.splice(i, 1); else selectedLaws.push({n,f,t});
+        let tf = 0, tt = 0;
+        selectedLaws.forEach(s => { tf += s.f; tt += s.t; });
+        document.getElementById('resFine').innerText = "$" + tf.toLocaleString();
+        document.getElementById('resTime').innerText = tt + " Bln";
+    }
+
+    // --- SAVE TO SIDEBAR RECORD ---
+    function saveRecord() {
+        const ic = document.getElementById('fNamaIC').value;
+        const ucp = document.getElementById('fUCP').value;
+        if(!ic || !ucp || selectedLaws.length === 0) return alert("Lengkapi data warga & pasal!");
+
+        const db = JSON.parse(localStorage.getItem('criminal_db') || "[]");
+        const entry = {
+            id: Date.now(),
+            ic, ucp,
+            fine: document.getElementById('resFine').innerText,
+            time: document.getElementById('resTime').innerText,
+            laws: selectedLaws.map(s => s.n).join(", "),
+            officer: user.name,
+            date: new Date().toLocaleString('id-ID')
+        };
+
+        db.push(entry);
+        localStorage.setItem('criminal_db', JSON.stringify(db));
+
+        // Kirim Webhook
+        const hook = localStorage.getItem('mdt_web');
+        if(hook) {
+            fetch(hook, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+                embeds: [{ title: "🚨 CRIMINAL LOG WXRP", color: 16711680, fields: [
+                    {name: "IC Name", value: ic, inline: true}, {name: "UCP", value: ucp, inline: true},
+                    {name: "Hukuman", value: entry.fine + " | " + entry.time}, {name: "Melanggar", value: entry.laws}, {name: "Officer", value: user.name}
+                ]}]
+            })}).catch(e => console.log("Webhook Gagal"));
+        }
+
+        alert("Laporan Berhasil Disimpan!");
+        location.reload();
+    }
+
+    function renderRecords() {
+        const list = document.getElementById('recordsList');
+        const db = JSON.parse(localStorage.getItem('criminal_db') || "[]");
+        if(db.length === 0) { list.innerHTML = "<p style='text-align:center; color:#64748b;'>Belum ada data kriminal bulan ini.</p>"; return; }
+
+        list.innerHTML = db.reverse().map(r => `
+            <div class="record-card">
+                <button class="del-btn" onclick="delOne(${r.id})">HAPUS</button>
+                <b>${r.ic}</b> <small>(${r.ucp})</small><br>
+                <div style="margin-top:10px; font-size:13px; color:#94a3b8;">
+                    Pasal: ${r.laws}<br>
+                    Vonis: <span style="color:var(--accent)">${r.fine}</span> | <span style="color:#fbbf24">${r.time}</span>
+                </div>
+                <div style="font-size:10px; margin-top:10px; border-top:1px solid var(--border); padding-top:10px; color:#64748b;">
+                    Input: ${r.officer} pada ${r.date}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function delOne(id) { if(confirm("Hapus catatan ini?")) { let db = JSON.parse(localStorage.getItem('criminal_db')); db = db.filter(x => x.id !== id); localStorage.setItem('criminal_db', JSON.stringify(db)); renderRecords(); } }
+    function clearAll() { if(confirm("Hapus SEMUA data kriminal bulan ini?")) { localStorage.setItem('criminal_db', "[]"); renderRecords(); } }
+    function saveSet() { localStorage.setItem('mdt_web', document.getElementById('webUrl').value); alert("Konfigurasi Tersimpan!"); }
+</script>
+</body>
+</html>
